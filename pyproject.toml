@@ -1,0 +1,27 @@
+# Python only builds the documentation here. Releases use date tags, and uv
+# needs a static version to skip building the project.
+[project]
+name = "tika-document-to-text"
+version = "0.0.0"
+description = "Apache Tika server with OCR and a web UI that extracts text from documents"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE.md"]
+requires-python = ">=3.14"
+
+[project.urls]
+Homepage = "https://github.com/saidsef/tika-document-to-text"
+Documentation = "https://tika-document-to-text.readthedocs.io/"
+Repository = "https://github.com/saidsef/tika-document-to-text"
+Issues = "https://github.com/saidsef/tika-document-to-text/issues"
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+docs = [
+    "mkdocs~=1.6",
+    "mkdocs-material~=9.5",
+    "pygments~=2.20",
+    "pymdown-extensions~=12.3",
+]

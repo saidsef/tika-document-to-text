@@ -1,4 +1,6 @@
-# Apache Tika Implementation [![CI](https://github.com/saidsef/tika-document-to-text/actions/workflows/docker.yml/badge.svg)](https://github.com/saidsef/tika-document-to-text/actions/workflows/docker.yml) [![Tagging](https://github.com/saidsef/tika-document-to-text/actions/workflows/tagging.yml/badge.svg)](https://github.com/saidsef/tika-document-to-text/actions/workflows/tagging.yml) [![Release](https://github.com/saidsef/tika-document-to-text/actions/workflows/release.yml/badge.svg)](https://github.com/saidsef/tika-document-to-text/actions/workflows/release.yml)
+# Apache Tika Implementation [![CI](https://github.com/saidsef/tika-document-to-text/actions/workflows/docker.yml/badge.svg)](https://github.com/saidsef/tika-document-to-text/actions/workflows/docker.yml) [![Tagging](https://github.com/saidsef/tika-document-to-text/actions/workflows/tagging.yml/badge.svg)](https://github.com/saidsef/tika-document-to-text/actions/workflows/tagging.yml) [![Release](https://github.com/saidsef/tika-document-to-text/actions/workflows/release.yml/badge.svg)](https://github.com/saidsef/tika-document-to-text/actions/workflows/release.yml) [![Documentation](https://readthedocs.org/projects/tika-document-to-text/badge/?version=latest)](https://tika-document-to-text.readthedocs.io/en/latest/)
+
+Full documentation: [tika-document-to-text.readthedocs.io](https://tika-document-to-text.readthedocs.io/).
 
 The Apache Tika™ toolkit detects and extracts metadata and text from over a thousand different file types (such as PPT, XLS, and PDF). All of these file types can be parsed through a single interface, making Tika useful for search engine indexing, content analysis, translation, and much more.
 
@@ -89,4 +91,14 @@ A Tika server to develop against:
 docker run --rm -p 9998:9998 \
   -v "$PWD/function/tika-config.json:/tika-config.json:ro" \
   apache/tika:4.1.0-1-full -c /tika-config.json
+```
+
+## Documentation
+
+The documentation covers usage, deployment, configuration, operations, architecture and development. Read the Docs publishes it at [tika-document-to-text.readthedocs.io](https://tika-document-to-text.readthedocs.io/), and the source lives in [docs/](docs/README.md).
+
+Read the Docs builds the site from `mkdocs.yml` and `.readthedocs.yaml`. It installs the `docs` dependency group from `uv.lock`. MkDocs runs in strict mode, and a broken link fails the build. To build the site locally:
+
+```shell
+uv run --only-group docs mkdocs serve
 ```
