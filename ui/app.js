@@ -23,7 +23,7 @@ const TIMEOUT = Number(process.env.TIKA_TIMEOUT_MS) || 500000;
 const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_BYTES) || 50 * 1024 * 1024;
 // A WebP can declare 16383 x 16383 pixels, about 1 GB once decoded, against a 1 Gi pod
 // limit. 25 million pixels still covers an A3 page scanned at 300 dpi.
-const MAX_WEBP_PIXELS = Number(process.env.MAX_WEBP_PIXELS) || 25_000_000;
+const MAX_WEBP_PIXELS = Number(process.env.MAX_WEBP_PIXELS) || 25000000;
 
 // Selects the scheme for the outbound call to Tika only. Inbound TLS terminates at the ingress.
 const tika = process.env.PROTOCOL === 'https' ? https : http;
@@ -151,9 +151,8 @@ function isWebP(buffer) {
  * Tika 4.2 does not run OCR on WebP, so a WebP image goes to Tika as PNG. See #403.
  */
 async function forTika(file) {
-  if (!isWebP(file.buffer)) {
-    return { body: file.buffer, contentType: file.mimetype || 'application/octet-stream', shownType: '' };
-  }
+  const asUploaded = { body: file.buffer, contentType: file.mimetype || 'application/octet-stream', shownType: '' };
+  if (!isWebP(file.buffer)) return asUploaded;
   try {
     const body = await sharp(file.buffer, { limitInputPixels: MAX_WEBP_PIXELS }).png().toBuffer();
     return { body, contentType: 'image/png', shownType: 'image/webp' };
