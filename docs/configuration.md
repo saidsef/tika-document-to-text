@@ -12,6 +12,7 @@ The UI reads these variables when it starts.
 | `PROTOCOL` | `http` | Scheme of the outbound call to Tika. Set `https` when Tika serves TLS. Inbound TLS ends at the ingress. |
 | `TIKA_TIMEOUT_MS` | `500000` | Milliseconds of silence from Tika before the UI abandons a conversion with `504`. |
 | `MAX_UPLOAD_BYTES` | `52428800` | Largest upload the UI accepts, 50 MB. |
+| `MAX_WEBP_PIXELS` | `25000000` | Largest WebP image, in pixels, that the UI converts to PNG for Tika. A larger image returns `413`. Each decoded pixel takes up to 4 bytes of UI memory. |
 | `CANONICAL_ORIGIN` | request host | Absolute origin for canonical, Open Graph and sitemap URLs, such as `https://tika.example.com`. Set it on a public site. |
 
 Without `CANONICAL_ORIGIN`, the UI derives its origin from the `Host` header of each request, and ignores a malformed header. `/sitemap.xml` returns `404` when the UI does not have an origin.
@@ -47,12 +48,13 @@ The `ENTRYPOINT` sets the heap size and garbage collector of the server JVM. It 
 
 | Setting | Effect |
 |---|---|
-| `tesseract-ocr-parser._mime-include` | Image types that Tesseract reads. |
-| `tesseract-ocr-parser.language` | Tesseract language. Join several with `+`, such as `eng+fra`. |
-| `tesseract-ocr-parser.timeoutMillis` | Time limit for OCR of one image. |
-| `pdf-parser.ocr.strategy` | `OCR_AND_TEXT_EXTRACTION` reads the text layer of a PDF and also runs OCR on its page images. Scanned and digital PDFs both return text. |
+| `gdal-parser._mime-exclude` | Image types that GDAL skips, which leaves them to the image parsers and Tesseract. |
+| `pdf-parser.ocr.strategy` | `AUTO` runs OCR on a page only when the page has little or no text. Scanned PDFs return their OCR text, and digital PDFs return their text layer. |
 | `pdf-parser.ocr.dpi` | Resolution of the page images that OCR reads. |
-| `default-parser._mime-exclude` | Image types that every other parser skips, which leaves them to Tesseract. |
+| `pdf-parser.extractInlineImages` | `false` keeps images embedded in a page out of OCR. OCR already reads the rendered page, and a scanned page would otherwise return its text twice. |
+| `engines.tesseract.tesseract-ocr-parser.language` | Tesseract language. Join several with `+`, such as `eng+fra`. |
+| `engines.tesseract.tesseract-ocr-parser.timeoutMillis` | Time limit for OCR of one image. |
+| `text-recognizers` | OCR engines that the image parsers and the PDF parser send images to. `tesseract` names the engine under `engines`. |
 | `metadata-filters` | `charsoup-metadata-filter` adds the detected language and its confidence to the metadata. |
 | `parse-context.timeout-limits.totalTaskTimeoutMillis` | Time limit for one whole parse. |
 | `pipes.numClients` | Number of forked parser JVMs, which is the number of documents one server parses at once. |

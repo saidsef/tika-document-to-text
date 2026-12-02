@@ -8,6 +8,7 @@ import https from 'node:https';
 import { fileURLToPath } from 'node:url';
 import multer from 'multer';
 import compression from 'compression';
+import sharp from 'sharp';
 import { collectDefaultMetrics, register as prometheusRegister } from 'prom-client';
 import { tpl } from './libs/render.js';
 import { errorHandler, httpError } from './libs/express-error.js';
@@ -20,6 +21,9 @@ const HOST = process.env.HOST || 'server';
 const HOST_PORT = Number(process.env.HOST_PORT) || 8070;
 const TIMEOUT = Number(process.env.TIKA_TIMEOUT_MS) || 500000;
 const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_BYTES) || 50 * 1024 * 1024;
+// A WebP can declare 16383 x 16383 pixels, about 1 GB once decoded, against a 1 Gi pod
+// limit. 25 million pixels still covers an A3 page scanned at 300 dpi.
+const MAX_WEBP_PIXELS = Number(process.env.MAX_WEBP_PIXELS) || 25 * 1000 * 1000;
 
 // Selects the scheme for the outbound call to Tika only. Inbound TLS terminates at the ingress.
 const tika = process.env.PROTOCOL === 'https' ? https : http;
@@ -132,8 +136,37 @@ function tikaError(statusCode) {
   }
 }
 
-app.post('/', uploads.single('doc'), (req, res, next) => {
+// Every upload is a new image, so the libvips operation cache would only hold memory.
+sharp.cache(false);
+
+/** True when the bytes are a WebP image, whatever type the browser reported. */
+function isWebP(buffer) {
+  return buffer.length >= 12
+    && buffer.toString('latin1', 0, 4) === 'RIFF'
+    && buffer.toString('latin1', 8, 12) === 'WEBP';
+}
+
+/**
+ * Body and content type to send to Tika, and the type to show on the page.
+ * Tika 4.2 does not run OCR on WebP, so a WebP image goes to Tika as PNG. See #403.
+ */
+async function forTika(file) {
+  const asUploaded = { body: file.buffer, contentType: file.mimetype || 'application/octet-stream', shownType: '' };
+  if (!isWebP(file.buffer)) return asUploaded;
+  try {
+    const body = await sharp(file.buffer, { limitInputPixels: MAX_WEBP_PIXELS }).png().toBuffer();
+    return { body, contentType: 'image/png', shownType: 'image/webp' };
+  } catch (err) {
+    throw /pixel limit/i.test(err.message)
+      ? httpError(413, 'That file is too large to convert.')
+      : httpError(422, 'No text could be read from this file.');
+  }
+}
+
+app.post('/', uploads.single('doc'), async (req, res, next) => {
   if (!req.file) return next(httpError(400, 'Choose a document to convert.'));
+
+  const { body, contentType, shownType } = await forTika(req.file);
 
   const request = tika.request({
     host: HOST,
@@ -142,8 +175,8 @@ app.post('/', uploads.single('doc'), (req, res, next) => {
     method: 'PUT',
     timeout: TIMEOUT,
     headers: {
-      'Content-Type': req.file.mimetype || 'application/octet-stream',
-      'Content-Length': req.file.buffer.length,
+      'Content-Type': contentType,
+      'Content-Length': body.length,
     },
   }, (response) => {
     const chunks = [];
@@ -173,7 +206,7 @@ app.post('/', uploads.single('doc'), (req, res, next) => {
       res.render('index', {
         text,
         source: req.file.originalname,
-        detectedType: meta['Content-Type'] || '',
+        detectedType: shownType || meta['Content-Type'] || '',
         detectedLang: confidence === 'HIGH' || confidence === 'MEDIUM'
           ? meta['tk:detected-language'] || ''
           : '',
@@ -184,7 +217,7 @@ app.post('/', uploads.single('doc'), (req, res, next) => {
   // `timeout` only fires the event; without this the socket is never torn down.
   request.on('timeout', () => request.destroy(httpError(504, 'Conversion timed out.')));
   request.on('error', next);
-  request.end(req.file.buffer);
+  request.end(body);
 });
 
 app.get('/robots.txt', (req, res) => {

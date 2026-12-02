@@ -1,15 +1,37 @@
 {
   "parsers": [
     {
-      "tesseract-ocr-parser": {
-        "_mime-include": [
+      "default-parser": {}
+    },
+    {
+      "gdal-parser": {
+        "_mime-exclude": [
           "image/jpeg",
           "image/png",
           "image/tiff",
           "image/gif",
           "image/bmp",
           "image/webp"
-        ],
+        ]
+      }
+    },
+    {
+      "pdf-parser": {
+        "extractInlineImages": false,
+        "extractMarkedContent": true,
+        "extractAcroFormContent": true,
+        "catchIntermediateIOExceptions": true,
+        "ocr": {
+          "strategy": "AUTO",
+          "dpi": 300
+        }
+      }
+    }
+  ],
+
+  "engines": {
+    "tesseract": {
+      "tesseract-ocr-parser": {
         "language": "eng",
         "skipOcr": false,
         "preserveInterwordSpacing": true,
@@ -21,30 +43,12 @@
         "enableImagePreprocessing": true,
         "timeoutMillis": 120000
       }
-    },
+    }
+  },
+
+  "text-recognizers": [
     {
-      "pdf-parser": {
-        "extractInlineImages": true,
-        "extractMarkedContent": true,
-        "extractAcroFormContent": true,
-        "catchIntermediateIOExceptions": true,
-        "ocr": {
-          "strategy": "OCR_AND_TEXT_EXTRACTION",
-          "dpi": 300
-        }
-      }
-    },
-    {
-      "default-parser": {
-        "_mime-exclude": [
-          "image/jpeg",
-          "image/png",
-          "image/tiff",
-          "image/gif",
-          "image/bmp",
-          "image/webp"
-        ]
-      }
+      "engine": "tesseract"
     }
   ],
 
@@ -68,8 +72,7 @@
       "-XX:+ParallelRefProcEnabled",
       "-XX:ActiveProcessorCount=1",
       "-Djava.awt.headless=true"
-    ],
-    "tempDirectory": "/tmp/tika-forks"
+    ]
   },
 
   "server": {

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { after, before, describe, it } from 'node:test';
+import sharp from 'sharp';
 
 // Point the app at the stub Tika below before it is imported, since app.js reads env at load.
 const TIKA_PORT = 8171;
@@ -11,20 +12,29 @@ process.env.HOST_PORT = String(TIKA_PORT);
 process.env.PORT = '8170';
 process.env.TIKA_TIMEOUT_MS = '1500';
 process.env.MAX_UPLOAD_BYTES = '1024';
+process.env.MAX_WEBP_PIXELS = '10000';
 
 const PLAIN_TEXT = 'text/plain';
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** Behaviour of the stub Tika for the current test. */
 let tikaBehaviour = 'ok';
 
-/** Path the app called, asserted below. */
+/** Path, content type, body and call count of the requests to Tika, asserted below. */
 let tikaPath = '';
+let tikaContentType = '';
+let tikaBody = Buffer.alloc(0);
+let tikaCalls = 0;
 
 const tika = http.createServer((req, res) => {
+  const chunks = [];
   let size = 0;
   tikaPath = req.url;
-  req.on('data', (chunk) => { size += chunk.length; });
+  tikaContentType = req.headers['content-type'];
+  tikaCalls += 1;
+  req.on('data', (chunk) => { size += chunk.length; chunks.push(chunk); });
   req.on('end', () => {
+    tikaBody = Buffer.concat(chunks);
     if (tikaBehaviour === 'hang') return;
     if (tikaBehaviour === 'unsupported') {
       res.writeHead(422);
@@ -74,11 +84,16 @@ const tika = http.createServer((req, res) => {
 const { server } = await import('../app.js');
 const base = `http://127.0.0.1:${process.env.PORT}`;
 
-const upload = async (bytes, filename = 'sample.txt') => {
+const upload = async (bytes, filename = 'sample.txt', type = PLAIN_TEXT) => {
   const body = new FormData();
-  body.append('doc', new Blob([bytes], { type: PLAIN_TEXT }), filename);
+  body.append('doc', new Blob([bytes], { type }), filename);
   return fetch(`${base}/`, { method: 'POST', body });
 };
+
+/** A blank WebP image of the given size. */
+const webp = (width, height) => sharp({
+  create: { width, height, channels: 3, background: '#ffffff' },
+}).webp({ lossless: true }).toBuffer();
 
 before(async () => {
   await new Promise((resolve) => tika.listen(TIKA_PORT, '127.0.0.1', resolve));
@@ -152,7 +167,40 @@ describe('POST /', () => {
     assert.match(html, /<textarea[^>]* lang="en"/, 'screen readers need the language of the text');
     assert.match(html, />sample\.txt</);
     assert.equal(tikaPath, '/tika/json/body', 'bare /tika returns Markdown in Tika 4');
+    assert.equal(tikaContentType, PLAIN_TEXT, 'only WebP images are converted');
+    assert.equal(tikaBody.toString(), 'hello');
     assert.ok(html.includes(`Copyright ${new Date().getFullYear()}`), 'footer must not read "undefined"');
+  });
+
+  it('sends a WebP image to Tika as PNG and shows it as WebP', async () => {
+    tikaBehaviour = 'ok';
+    // Browsers can report any type, so the app reads the bytes instead.
+    const res = await upload(await webp(32, 32), 'photo.webp', 'application/octet-stream');
+    const html = await res.text();
+
+    assert.equal(res.status, 200);
+    assert.equal(tikaContentType, 'image/png');
+    assert.deepEqual(tikaBody.subarray(0, 8), PNG_SIGNATURE);
+    assert.match(html, /Detected: image\/webp · en/, 'the page names the uploaded type, not the PNG');
+  });
+
+  it('rejects a WebP above the pixel limit as 413 without calling Tika', async () => {
+    tikaBehaviour = 'ok';
+    tikaCalls = 0;
+    const res = await upload(await webp(200, 200), 'large.webp', 'image/webp');
+    assert.equal(res.status, 413);
+    assert.match(await res.text(), /too large/);
+    assert.equal(tikaCalls, 0);
+  });
+
+  it('rejects an unreadable WebP as 422 without calling Tika', async () => {
+    tikaBehaviour = 'ok';
+    tikaCalls = 0;
+    const broken = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPnot an image')]);
+    const res = await upload(broken, 'broken.webp', 'image/webp');
+    assert.equal(res.status, 422);
+    assert.match(await res.text(), /No text could be read/);
+    assert.equal(tikaCalls, 0);
   });
 
   it('shows the uploaded file name as UTF-8 and escaped', async () => {

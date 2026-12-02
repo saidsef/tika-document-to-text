@@ -13,7 +13,7 @@ Two containers, both built and published by CI:
 | UI | `ui/` | `ghcr.io/saidsef/tika-document-to-text:ui-latest` | Express web app. Accepts an upload and proxies it to Tika as `PUT /tika/json/body`. |
 | Server | `function/Dockerfile.server` | `ghcr.io/saidsef/tika-document-to-text:server-latest` | Apache Tika server with OCR (Tesseract) and a Prometheus JMX exporter. |
 
-Uploads are held in memory and forwarded, never written to disk. OCR settings live in `function/tika-config.json`: scanned PDFs are read with the `OCR_AND_TEXT_EXTRACTION` strategy, and image types are routed to Tesseract.
+Uploads are held in memory and forwarded, never written to disk. OCR settings live in `function/tika-config.json`: Tesseract reads images and any PDF page that has little or no text. The UI converts WebP images to PNG first, because Tika does not run OCR on WebP.
 
 Tika 4 parses in forked JVMs, so a saturated server answers `429` with `Retry-After` and the UI reports it as a retryable busy state rather than an unreadable file.
 
@@ -85,13 +85,14 @@ HOST=127.0.0.1 HOST_PORT=9998 npm start   # against a Tika server on :9998
 
 The UI is styled with Tailwind CSS and uses Preline for the theme menu. `npm start` and `npm test` compile `styles/app.css` and copy the Preline script into `public/build/`, which is not committed. After editing the stylesheet, or the class names in `views/` or `public/js/`, run `npm run build`.
 
-A Tika server to develop against:
+A Tika server to develop against, built from `function/Dockerfile.server`:
 
 ```shell
-docker run --rm -p 9998:9998 \
-  -v "$PWD/function/tika-config.json:/tika-config.json:ro" \
-  apache/tika:4.1.0-1-full -c /tika-config.json
+docker build -t tika-server -f function/Dockerfile.server function
+docker run --rm -p 9998:8070 -e POD_IP=0.0.0.0 tika-server
 ```
+
+The upstream `apache/tika` image cannot load `function/tika-config.json`, because it does not carry the GDAL parser that the configuration names.
 
 ## Documentation
 

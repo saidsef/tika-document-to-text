@@ -35,7 +35,7 @@ Workloads inside the cluster that need JSON can call the Tika server directly wi
 curl -T /path/to/document.pdf http://tika-server.web:8070/tika/json/body
 ```
 
-Tika enables only the endpoints that `server.endpoints` lists in its [parser configuration](configuration.md#parser-configuration).
+Tika enables only the endpoints that `server.endpoints` lists in its [parser configuration](configuration.md#parser-configuration). Tika does not run OCR on WebP images. Convert a WebP image to PNG before sending it to Tika directly.
 
 ## Error messages
 
@@ -44,8 +44,8 @@ The UI shows every failure on the page and returns a status code that matches it
 | Status | Message | Cause |
 |---|---|---|
 | 400 | Choose a document to convert. | The request did not carry a file in the `doc` field. |
-| 413 | That file is too large to convert. | The upload exceeds `MAX_UPLOAD_BYTES`, or Tika returned `413`. |
-| 422 | No text could be read from this file. | Tika returned `422`, or parsed the file without finding any text. |
+| 413 | That file is too large to convert. | The upload exceeds `MAX_UPLOAD_BYTES`, a WebP image exceeds `MAX_WEBP_PIXELS`, or Tika returned `413`. |
+| 422 | No text could be read from this file. | Tika returned `422` or parsed the file without finding any text, or the UI could not decode a WebP image. |
 | 429 | The converter is busy right now. Try again in a moment. | Every forked Tika parser was busy. The response carries the `Retry-After` header from Tika. |
 | 502 | The converter ran out of time or memory on this file. | A forked Tika parser ran out of time or memory, and Tika returned `503`. |
 | 502 | Tika could not read this file (HTTP *n*). | Tika returned another error status. |
