@@ -23,7 +23,7 @@ const TIMEOUT = Number(process.env.TIKA_TIMEOUT_MS) || 500000;
 const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_BYTES) || 50 * 1024 * 1024;
 // A WebP can declare 16383 x 16383 pixels, about 1 GB once decoded, against a 1 Gi pod
 // limit. 25 million pixels still covers an A3 page scanned at 300 dpi.
-const MAX_WEBP_PIXELS = Number(process.env.MAX_WEBP_PIXELS) || 25000000;
+const MAX_WEBP_PIXELS = Number(process.env.MAX_WEBP_PIXELS) || 25 * 1000 * 1000;
 
 // Selects the scheme for the outbound call to Tika only. Inbound TLS terminates at the ingress.
 const tika = process.env.PROTOCOL === 'https' ? https : http;
