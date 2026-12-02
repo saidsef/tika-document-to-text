@@ -1,0 +1,28 @@
+site_name: tika-document-to-text
+repo_url: https://github.com/saidsef/tika-document-to-text
+strict: true
+theme:
+  name: material
+  palette:
+    primary: blue
+  features:
+  - content.code.copy
+  - content.tabs.link
+markdown_extensions:
+- codehilite
+- admonition
+- tables
+- toc:
+    permalink: true
+    toc_depth: 3
+- pymdownx.tabbed:
+    alternate_style: true
+- pymdownx.superfences
+nav:
+  - Overview: README.md
+  - Usage: usage.md
+  - Deployment: deployment.md
+  - Configuration: configuration.md
+  - Operations: operations.md
+  - Architecture: architecture.md
+  - Development: development.md

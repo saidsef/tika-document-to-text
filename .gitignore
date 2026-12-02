@@ -3,3 +3,5 @@ node_modules/
 npm-debug.log*
 *.sarif
 .DS_Store
+.venv/
+site/
