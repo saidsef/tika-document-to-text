@@ -21,15 +21,7 @@ The UI listens on <http://localhost:8080/>.
 
 ## Tika server
 
-The upstream image runs Tika with the parser configuration from this repository:
-
-```shell
-docker run --rm -p 9998:9998 \
-  -v "$PWD/function/tika-config.json:/tika-config.json:ro" \
-  "$(awk '/^FROM/ {print $2}' function/Dockerfile.server)" -c /tika-config.json
-```
-
-The `awk` command reads the base image from `function/Dockerfile.server`. The local server then runs the Tika release that CI builds on. The upstream image lacks the extra Tesseract languages, image codecs, parser packages and metrics agent that the project image adds. To test those, build and run the project image instead:
+Build and run the project image:
 
 ```shell
 docker build -t tika-server -f function/Dockerfile.server function
@@ -37,6 +29,8 @@ docker run --rm -p 8070:8070 -p 7072:7072 -e POD_IP=0.0.0.0 tika-server
 ```
 
 Start the UI against it with `HOST=127.0.0.1 npm start`, because `HOST_PORT` defaults to `8070`.
+
+The upstream `apache/tika` image cannot load `function/tika-config.json`. The configuration names `gdal-parser`, which comes from the scientific parser package that only the project image adds. The upstream image also lacks the extra Tesseract languages, image codecs and metrics agent.
 
 ## Tests
 
